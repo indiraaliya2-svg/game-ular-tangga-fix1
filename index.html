@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ular Tangga Gotong Royong</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bubblegum+Sans&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+html, body { height: 100%; margin: 0; padding: 0; }
+body { font-family: 'Nunito', sans-serif; overflow: auto; }
+.game-wrapper { height: 100%; width: 100%; overflow: auto; }
+.board-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+  cursor: default;
+  transition: transform 0.2s;
+  overflow: visible;
+}
+.board-cell:hover { transform: scale(1.05); }
+.cell-number {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  opacity: 0.7;
+  z-index: 2;
+}
+.pawn {
+  position: absolute;
+  font-size: 1.2rem;
+  z-index: 10;
+  filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.3));
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dice-btn {
+  width: 90px; height: 90px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+  color: white;
+  font-family: 'Bubblegum Sans', cursive;
+  font-size: 2.5rem;
+  border: 4px solid #fff;
+  box-shadow: 0 6px 20px rgba(238,90,36,0.4);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dice-btn:hover { transform: scale(1.08); box-shadow: 0 8px 25px rgba(238,90,36,0.5); }
+.dice-btn:active { transform: scale(0.95); }
+.dice-btn.rolling { animation: diceShake 0.1s infinite; }
+@keyframes diceShake {
+  0%,100% { transform: rotate(0deg) scale(1.05); }
+  25% { transform: rotate(-15deg) scale(1.1); }
+  75% { transform: rotate(15deg) scale(1.1); }
+}
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100; backdrop-filter: blur(4px);
+}
+.modal-box {
+  background: white; border-radius: 20px; padding: 28px;
+  max-width: 440px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes popIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.option-btn {
+  display: block; width: 100%; text-align: left; padding: 12px 16px;
+  border: 2px solid #e2e8f0; border-radius: 12px; margin: 6px 0;
+  background: white; cursor: pointer; font-size: 0.95rem; font-weight: 600;
+  transition: all 0.15s;
+}
+.option-btn:hover { border-color: #6c5ce7; background: #f8f7ff; }
+.option-btn.correct { border-color: #00b894; background: #e6fff9; }
+.option-btn.wrong { border-color: #e74c3c; background: #fff5f5; }
+.snake-indicator, .ladder-indicator {
+  position: absolute; font-size: 1.4rem; z-index: 5;
+}
+.snake-indicator { bottom: 0; right: 0; }
+.ladder-indicator { top: 0; right: 0; }
+.scoreboard { 
+  background: rgba(255,255,255,0.95); border-radius: 16px; 
+  padding: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+.player-score {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border-radius: 10px; font-weight: 700; font-size: 0.85rem;
+  transition: all 0.3s;
+}
+.player-score.active { transform: scale(1.05); box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+.gotong-svg { position: absolute; opacity: 0.15; pointer-events: none; }
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  padding: 12px 24px; border-radius: 12px; font-weight: 700; z-index: 200;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-20px); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(-50%) translateY(-20px); } }
+.confetti { position: fixed; z-index: 300; pointer-events: none; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div class="game-wrapper" style="background: linear-gradient(135deg, #74b9ff, #a29bfe, #fd79a8);" id="app"><!-- START SCREEN -->
+   <div id="startScreen" class="h-full w-full flex flex-col items-center justify-center p-6">
+    <div style="background: rgba(255,255,255,0.95); border-radius: 24px; padding: 40px; max-width: 500px; width: 100%; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.2);">
+     <div style="font-size: 4rem; margin-bottom: 8px;">
+      🎲🐍🪜
+     </div>
+     <h1 id="titleDisplay" style="font-family: 'Bubblegum Sans', cursive; font-size: 2rem; color: #6c5ce7; margin-bottom: 8px;">Ular Tangga Gotong Royong</h1>
+     <p style="color: #636e72; font-weight: 600; margin-bottom: 20px;">Bela Negara Kelas 6 SD</p>
+     <div style="margin-bottom: 20px;">
+      <p style="font-weight: 700; color: #2d3436; margin-bottom: 12px;">Masukkan Nama 5 Pemain:</p>
+      <div id="nameInputs" style="display: flex; flex-direction: column; gap: 8px;"></div>
+     </div><button id="startBtn" onclick="startGame()" style="background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; border: none; padding: 14px 40px; border-radius: 14px; font-size: 1.1rem; font-weight: 800; cursor: pointer; box-shadow: 0 4px 15px rgba(108,92,231,0.4); transition: all 0.2s;"> 🎮 Mulai Bermain! </button>
+    </div>
+   </div><!-- GAME SCREEN -->
+   <div id="gameScreen" class="h-full w-full" style="display: none;">
+    <div class="flex flex-col lg:flex-row gap-4 p-3 h-full"><!-- Board -->
+     <div class="flex-1 flex flex-col items-center">
+      <h2 id="gameTitleDisplay" style="font-family: 'Bubblegum Sans', cursive; color: white; font-size: 1.4rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); margin-bottom: 6px;">Ular Tangga Gotong Royong</h2>
+      <div id="boardContainer" style="position: relative; width: 100%; max-width: 520px; background: rgba(255,255,255,0.9); border-radius: 16px; padding: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);"><!-- Gotong royong background illustration -->
+       <svg class="gotong-svg" style="width:100%;height:100%;top:0;left:0;" viewbox="0 0 400 400"><!-- Kids doing gotong royong --> <g transform="translate(50,80)">
+         <circle cx="15" cy="10" r="10" fill="#fdcb6e" />
+         <rect x="5" y="20" width="20" height="25" rx="5" fill="#0984e3" />
+         <line x1="5" y1="30" x2="-5" y2="45" stroke="#0984e3" stroke-width="3" stroke-linecap="round" />
+         <line x1="25" y1="30" x2="40" y2="25" stroke="#0984e3" stroke-width="3" stroke-linecap="round" />
+         <rect x="35" y="20" width="15" height="8" rx="2" fill="#b2bec3" />
+        </g> <g transform="translate(200,150)">
+         <circle cx="15" cy="10" r="10" fill="#e17055" />
+         <rect x="5" y="20" width="20" height="25" rx="5" fill="#00b894" />
+         <line x1="5" y1="30" x2="-10" y2="40" stroke="#00b894" stroke-width="3" stroke-linecap="round" />
+         <line x1="25" y1="30" x2="35" y2="42" stroke="#00b894" stroke-width="3" stroke-linecap="round" />
+         <ellipse cx="15" cy="55" rx="12" ry="4" fill="#b2bec3" />
+        </g> <g transform="translate(300,60)">
+         <circle cx="15" cy="10" r="10" fill="#fd79a8" />
+         <rect x="5" y="20" width="20" height="25" rx="5" fill="#e17055" />
+         <line x1="25" y1="28" x2="40" y2="15" stroke="#e17055" stroke-width="3" stroke-linecap="round" />
+         <rect x="37" y="5" width="4" height="25" fill="#636e72" />
+         <polygon points="41,5 55,12 41,19" fill="#d63031" />
+        </g> <g transform="translate(100,280)">
+         <circle cx="0" cy="10" r="10" fill="#a29bfe" />
+         <rect x="-10" y="20" width="20" height="25" rx="5" fill="#fdcb6e" />
+         <circle cx="40" cy="10" r="10" fill="#55efc4" />
+         <rect x="30" y="20" width="20" height="25" rx="5" fill="#fd79a8" />
+         <line x1="10" y1="30" x2="30" y2="30" stroke="#b2bec3" stroke-width="3" stroke-linecap="round" />
+        </g> <g transform="translate(280,280)">
+         <rect x="0" y="10" width="60" height="40" rx="5" fill="#dfe6e9" stroke="#b2bec3" stroke-width="2" />
+         <circle cx="-10" cy="30" r="10" fill="#74b9ff" />
+         <rect x="-20" y="40" width="20" height="20" rx="5" fill="#0984e3" />
+         <line x1="-10" y1="50" x2="5" y2="35" stroke="#0984e3" stroke-width="3" stroke-linecap="round" />
+        </g>
+       </svg>
+       <div id="board" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; position: relative; z-index: 1;"></div>
+       <div id="pawnsLayer" style="position: absolute; top: 8px; left: 8px; right: 8px; bottom: 8px; pointer-events: none; z-index: 10;"></div>
+      </div>
+     </div><!-- Sidebar -->
+     <div class="flex flex-col gap-3" style="min-width: 220px; max-width: 260px;">
+      <div class="scoreboard">
+       <h3 style="font-family: 'Bubblegum Sans', cursive; color: #6c5ce7; font-size: 1.1rem; margin-bottom: 8px; text-align: center;">📊 Skor</h3>
+       <div id="scoreList"></div>
+      </div>
+      <div style="background: rgba(255,255,255,0.95); border-radius: 16px; padding: 16px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+       <p id="turnInfo" style="font-weight: 800; color: #2d3436; margin-bottom: 10px; font-size: 0.95rem;">Giliran: -</p><button id="diceBtn" class="dice-btn" onclick="rollDice()" style="margin: 0 auto;">🎲</button>
+       <p id="diceResult" style="font-weight: 700; color: #636e72; margin-top: 8px; font-size: 0.9rem;"></p>
+      </div><button onclick="showRules()" style="background: rgba(255,255,255,0.9); border: none; border-radius: 12px; padding: 10px; font-weight: 700; cursor: pointer; color: #6c5ce7; font-size: 0.85rem;">📖 Aturan Permainan</button>
+     </div>
+    </div>
+   </div><!-- MODAL -->
+   <div id="modal" class="modal-overlay" style="display: none;">
+    <div class="modal-box" id="modalContent"></div>
+   </div>
+  </div>
+  <script>
+// Audio context for sound effects
+let audioCtx;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playSound(type) {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.value = 0.15;
+    if (type === 'dice') {
+      osc.frequency.value = 400;
+      osc.type = 'square';
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+      osc.start(); osc.stop(ctx.currentTime + 0.15);
+    } else if (type === 'correct') {
+      osc.frequency.value = 523;
+      osc.type = 'sine';
+      osc.start();
+      osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1);
+      osc.frequency.setValueAtTime(784, ctx.currentTime + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.stop(ctx.currentTime + 0.4);
+    } else if (type === 'wrong') {
+      osc.frequency.value = 200;
+      osc.type = 'sawtooth';
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    } else if (type === 'move') {
+      osc.frequency.value = 600;
+      osc.type = 'sine';
+      gain.gain.value = 0.08;
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+      osc.start(); osc.stop(ctx.currentTime + 0.1);
+    } else if (type === 'win') {
+      osc.frequency.value = 523;
+      osc.type = 'sine';
+      osc.start();
+      osc.frequency.setValueAtTime(659, ctx.currentTime + 0.15);
+      osc.frequency.setValueAtTime(784, ctx.currentTime + 0.3);
+      osc.frequency.setValueAtTime(1047, ctx.currentTime + 0.45);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.8);
+      osc.stop(ctx.currentTime + 0.8);
+    }
+  } catch(e) {}
+}
+
+// Background music
+let bgOsc = null, bgGain = null, bgPlaying = false;
+function startBGMusic() {
+  if (bgPlaying) return;
+  try {
+    const ctx = getAudioCtx();
+    bgGain = ctx.createGain();
+    bgGain.gain.value = 0.03;
+    bgGain.connect(ctx.destination);
+    const notes = [523, 587, 659, 698, 784, 698, 659, 587];
+    let i = 0;
+    function playNote() {
+      if (!bgPlaying) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(bgGain);
+      o.frequency.value = notes[i % notes.length];
+      o.type = 'sine';
+      g.gain.value = 0.5;
+      g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+      o.start(); o.stop(ctx.currentTime + 0.38);
+      i++;
+      setTimeout(playNote, 400);
+    }
+    bgPlaying = true;
+    playNote();
+  } catch(e) {}
+}
+
+const BOARD_SIZE = 20;
+const PLAYERS_COUNT = 5;
+const PAWNS = ['👦', '👧', '🧒', '👦🏽', '👧🏽'];
+const PAWN_COLORS = ['#ff6b6b', '#00b894', '#fdcb6e', '#6c5ce7', '#e17055'];
+const CELL_COLORS = [
+  '#ff7675','#74b9ff','#55efc4','#ffeaa7','#dfe6e9',
+  '#a29bfe','#fd79a8','#81ecec','#fab1a0','#b2bec3',
+  '#ff7675','#74b9ff','#55efc4','#ffeaa7','#dfe6e9',
+  '#a29bfe','#fd79a8','#81ecec','#fab1a0','#00cec9'
+];
+
+// Questions
+const questions = [
+  {q:"Saat kerja bakti, ada teman tidak membantu. Sikap terbaik adalah…",o:["Membiarkan","Marah","Mengajak baik-baik","Melapor"],a:2},
+  {q:"Membersihkan kelas bersama menunjukkan bela negara karena…",o:["Tugas siswa","Cinta lingkungan","Rutinitas","Perintah guru"],a:1},
+  {q:"Tanpa gotong royong, dampaknya…",o:["Cepat selesai","Erat","Individualis","Bersih"],a:2},
+  {q:"Gotong royong memperkuat persatuan karena…",o:["Lama","Sendiri","Kebersamaan","Kurang komunikasi"],a:2},
+  {q:"Membersihkan tanpa disuruh menunjukkan…",o:["Ingin dipuji","Bela negara","Takut","Ikut-ikutan"],a:1},
+  {q:"Saat beda pendapat, sikap terbaik…",o:["Memaksa","Diam","Musyawarah","Keluar"],a:2},
+  {q:"Gotong royong disebut identitas bangsa karena…",o:["Di sekolah saja","Budaya turun-temurun","Aturan","Lomba"],a:1},
+  {q:"Tidak peduli lingkungan bertentangan dengan bela negara karena…",o:["Aturan","Diri sendiri","Merusak lingkungan","Orang marah"],a:2},
+  {q:"Satu orang kerja sendiri artinya…",o:["Kompak","Tidak seimbang","Baik","Maksimal"],a:1},
+  {q:"Gotong royong terkait sila ke-3 karena…",o:["Tidak ada","Persatuan","Keadilan","Ketuhanan"],a:1},
+  {q:"Tidak ikut upacara menunjukkan…",o:["Disiplin","Kurang bela negara","Mandiri","Bebas"],a:1},
+  {q:"Gotong royong mencegah konflik karena…",o:["Diam","Tanpa komunikasi","Kerja sama","Sendiri"],a:2},
+  {q:"Pentingnya gotong royong karena…",o:["Sulit","Persatuan","Masalah","Saingan"],a:1},
+  {q:"Teman kesulitan sebaiknya…",o:["Biarkan","Ganti","Bantu","Lapor"],a:2},
+  {q:"Merusak fasilitas berarti…",o:["Bela negara","Tanggung jawab","Tidak peduli","Kerja sama"],a:2},
+  {q:"Egois bertentangan karena…",o:["Cepat","Diri sendiri","Bantu","Erat"],a:1},
+];
+
+const dares = [
+  "Sebutkan 2 contoh gotong royong di rumah! 🏠",
+  "Peragakan gerakan kerja bakti selama 5 detik! 🧹",
+  "Sebutkan 1 cara bela negara untuk anak SD! 🇮🇩",
+  "Ceritakan pengalaman membantu teman! 🤝",
+];
+
+let players = [];
+let currentPlayer = 0;
+let isRolling = false;
+let snakes = {};
+let ladders = {};
+let questionIndex = 0;
+let dareIndex = 0;
+let gameOver = false;
+
+// Generate random snakes and ladders
+function generateSnakesAndLadders() {
+  snakes = {};
+  ladders = {};
+  const used = new Set([1, 20]);
+  
+  // 5 snakes (go down)
+  let count = 0;
+  while (count < 5) {
+    const head = Math.floor(Math.random() * 15) + 6; // 6-20
+    const tail = Math.floor(Math.random() * (head - 2)) + 1; // 1 to head-2
+    if (!used.has(head) && !used.has(tail) && head > tail + 1) {
+      snakes[head] = tail;
+      used.add(head);
+      count++;
+    }
+  }
+  
+  // 8 ladders (go up)
+  count = 0;
+  while (count < 8) {
+    const bottom = Math.floor(Math.random() * 15) + 1; // 1-15
+    const top = Math.floor(Math.random() * (20 - bottom - 1)) + bottom + 2;
+    if (!used.has(bottom) && !used.has(top) && top <= 20 && top > bottom + 1) {
+      ladders[bottom] = top;
+      used.add(bottom);
+      count++;
+    }
+  }
+}
+
+// Build name inputs
+function buildNameInputs() {
+  const container = document.getElementById('nameInputs');
+  container.innerHTML = '';
+  for (let i = 0; i < PLAYERS_COUNT; i++) {
+    const div = document.createElement('div');
+    div.style.display = 'flex';
+    div.style.alignItems = 'center';
+    div.style.gap = '8px';
+    div.innerHTML = `
+      <span style="font-size:1.3rem;">${PAWNS[i]}</span>
+      <input type="text" id="pname${i}" placeholder="Pemain ${i+1}" 
+        style="flex:1; padding:8px 12px; border:2px solid ${PAWN_COLORS[i]}; border-radius:10px; font-weight:600; font-size:0.9rem; outline:none;"
+        value="Pemain ${i+1}">
+    `;
+    container.appendChild(div);
+  }
+}
+
+// Board layout: snake path (bottom-left to top-right, zigzag)
+function getCellOrder() {
+  const order = [];
+  for (let row = 3; row >= 0; row--) {
+    const rowCells = [];
+    for (let col = 0; col < 5; col++) rowCells.push(row * 5 + col);
+    if ((3 - row) % 2 === 1) rowCells.reverse();
+    order.push(...rowCells);
+  }
+  return order;
+}
+
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  const cellOrder = getCellOrder();
+  
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const cellNum = cellOrder[i] + 1;
+    const cell = document.createElement('div');
+    cell.className = 'board-cell';
+    cell.id = `cell-${cellNum}`;
+    cell.style.background = CELL_COLORS[cellNum - 1];
+    
+    let extra = '';
+    if (snakes[cellNum]) extra = `<span class="snake-indicator">🐍</span>`;
+    if (ladders[cellNum]) extra = `<span class="ladder-indicator">🪜</span>`;
+    if (cellNum === 20) extra = `<span style="font-size:1.2rem;">🏆</span>`;
+    if (cellNum === 1) extra = `<span style="font-size:1rem;">🚩</span>`;
+    
+    cell.innerHTML = `<span class="cell-number">${cellNum}</span>${extra}`;
+    board.appendChild(cell);
+  }
+}
+
+function getCellPosition(cellNum) {
+  const cellOrder = getCellOrder();
+  const idx = cellOrder.indexOf(cellNum - 1);
+  const row = Math.floor(idx / 5);
+  const col = idx % 5;
+  return { row, col };
+}
+
+function updatePawns() {
+  const pawnsLayer = document.getElementById('pawnsLayer');
+  const boardEl = document.getElementById('board');
+  const bw = boardEl.offsetWidth;
+  const bh = boardEl.offsetHeight;
+  const cw = bw / 5;
+  const ch = bh / 4;
+  
+  // Group pawns by position
+  const posMap = {};
+  players.forEach((p, i) => {
+    if (!posMap[p.pos]) posMap[p.pos] = [];
+    posMap[p.pos].push(i);
+  });
+  
+  players.forEach((p, i) => {
+    let pawn = document.getElementById(`pawn-${i}`);
+    if (!pawn) {
+      pawn = document.createElement('div');
+      pawn.className = 'pawn';
+      pawn.id = `pawn-${i}`;
+      pawnsLayer.appendChild(pawn);
+    }
+    pawn.textContent = PAWNS[i];
+    
+    if (p.pos === 0) {
+      pawn.style.display = 'none';
+      return;
+    }
+    pawn.style.display = 'block';
+    
+    const { row, col } = getCellPosition(p.pos);
+    const group = posMap[p.pos];
+    const gi = group.indexOf(i);
+    const offsets = [[-8,-8],[8,-8],[0,8],[-8,8],[8,8]];
+    const ox = offsets[gi]?.[0] || 0;
+    const oy = offsets[gi]?.[1] || 0;
+    
+    pawn.style.left = (col * cw + cw/2 - 10 + ox) + 'px';
+    pawn.style.top = (row * ch + ch/2 - 10 + oy) + 'px';
+  });
+}
+
+function updateScoreboard() {
+  const list = document.getElementById('scoreList');
+  list.innerHTML = '';
+  players.forEach((p, i) => {
+    const div = document.createElement('div');
+    div.className = `player-score ${i === currentPlayer ? 'active' : ''}`;
+    div.style.background = i === currentPlayer ? PAWN_COLORS[i] + '22' : 'transparent';
+    div.style.border = i === currentPlayer ? `2px solid ${PAWN_COLORS[i]}` : '2px solid transparent';
+    div.innerHTML = `<span style="font-size:1.2rem;">${PAWNS[i]}</span>
+      <span style="flex:1; color:#2d3436;">${p.name}</span>
+      <span style="color:${PAWN_COLORS[i]}; font-size:0.9rem;">⭐${p.score}</span>
+      <span style="color:#636e72; font-size:0.75rem;">📍${p.pos}</span>`;
+    list.appendChild(div);
+  });
+  document.getElementById('turnInfo').innerHTML = `Giliran: ${PAWNS[currentPlayer]} <span style="color:${PAWN_COLORS[currentPlayer]}">${players[currentPlayer].name}</span>`;
+}
+
+function startGame() {
+  players = [];
+  for (let i = 0; i < PLAYERS_COUNT; i++) {
+    const name = document.getElementById(`pname${i}`).value.trim() || `Pemain ${i+1}`;
+    players.push({ name, pos: 0, score: 0 });
+  }
+  currentPlayer = 0;
+  gameOver = false;
+  questionIndex = 0;
+  dareIndex = 0;
+  
+  generateSnakesAndLadders();
+  
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+  
+  buildBoard();
+  updatePawns();
+  updateScoreboard();
+  startBGMusic();
+}
+
+async function rollDice() {
+  if (isRolling || gameOver) return;
+  isRolling = true;
+  
+  const btn = document.getElementById('diceBtn');
+  btn.classList.add('rolling');
+  playSound('dice');
+  
+  // Animate dice
+  let rolls = 0;
+  const maxRolls = 10;
+  await new Promise(resolve => {
+    const interval = setInterval(() => {
+      btn.textContent = ['⚀','⚁','⚂','⚃','⚄','⚅'][Math.floor(Math.random()*6)];
+      rolls++;
+      if (rolls >= maxRolls) { clearInterval(interval); resolve(); }
+    }, 80);
+  });
+  
+  const value = Math.floor(Math.random() * 6) + 1;
+  btn.textContent = ['⚀','⚁','⚂','⚃','⚄','⚅'][value-1];
+  btn.classList.remove('rolling');
+  
+  document.getElementById('diceResult').textContent = `Dadu: ${value}`;
+  
+  // Move pawn step by step
+  const p = players[currentPlayer];
+  let newPos = Math.min(p.pos + value, BOARD_SIZE);
+  
+  for (let step = p.pos + 1; step <= newPos; step++) {
+    p.pos = step;
+    updatePawns();
+    playSound('move');
+    await delay(300);
+  }
+  
+  // Check win
+  if (p.pos >= BOARD_SIZE) {
+    p.pos = BOARD_SIZE;
+    updatePawns();
+    gameOver = true;
+    isRolling = false;
+    playSound('win');
+    showWinModal(currentPlayer);
+    return;
+  }
+  
+  // Check snake/ladder AFTER question
+  await delay(400);
+  showQuestion(p.pos);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function showQuestion(pos) {
+  // Randomly truth or dare
+  const isTruth = Math.random() > 0.3; // 70% truth, 30% dare
+  
+  const modal = document.getElementById('modal');
+  const content = document.getElementById('modalContent');
+  
+  if (isTruth) {
+    const q = questions[questionIndex % questions.length];
+    questionIndex++;
+    
+    content.innerHTML = `
+      <div style="text-align:center; margin-bottom:12px;">
+        <span style="background:#6c5ce7; color:white; padding:4px 14px; border-radius:20px; font-weight:800; font-size:0.85rem;">🤔 TRUTH</span>
+      </div>
+      <p style="font-weight:700; color:#2d3436; margin-bottom:14px; font-size:0.95rem;">${q.q}</p>
+      <div id="optionsContainer">
+        ${q.o.map((o, i) => `<button class="option-btn" onclick="answerQuestion(${i}, ${q.a}, this)">${['a','b','c','d'][i]}. ${o}</button>`).join('')}
+      </div>
+      <p id="feedbackText" style="text-align:center; font-weight:700; margin-top:10px; display:none;"></p>
+    `;
+  } else {
+    const d = dares[dareIndex % dares.length];
+    dareIndex++;
+    
+    content.innerHTML = `
+      <div style="text-align:center; margin-bottom:12px;">
+        <span style="background:#e17055; color:white; padding:4px 14px; border-radius:20px; font-weight:800; font-size:0.85rem;">🎭 DARE</span>
+      </div>
+      <p style="font-weight:700; color:#2d3436; margin-bottom:16px; font-size:1rem; text-align:center;">${d}</p>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button onclick="completeDare(true)" style="background:#00b894; color:white; border:none; padding:10px 24px; border-radius:10px; font-weight:700; cursor:pointer;">✅ Selesai (+5)</button>
+        <button onclick="completeDare(false)" style="background:#636e72; color:white; border:none; padding:10px 24px; border-radius:10px; font-weight:700; cursor:pointer;">⏭ Lewati</button>
+      </div>
+    `;
+  }
+  
+  modal.style.display = 'flex';
+}
+
+function answerQuestion(selected, correct, btn) {
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => { b.onclick = null; b.style.pointerEvents = 'none'; });
+  
+  const feedback = document.getElementById('feedbackText');
+  feedback.style.display = 'block';
+  
+  if (selected === correct) {
+    btn.classList.add('correct');
+    btns[correct].classList.add('correct');
+    feedback.textContent = '🎉 Benar! +10 poin';
+    feedback.style.color = '#00b894';
+    players[currentPlayer].score += 10;
+    playSound('correct');
+    showToast('🎉 Jawaban Benar! +10', '#00b894');
+  } else {
+    btn.classList.add('wrong');
+    btns[correct].classList.add('correct');
+    feedback.textContent = '😢 Salah! Jawaban yang benar: ' + ['a','b','c','d'][correct];
+    feedback.style.color = '#e74c3c';
+    playSound('wrong');
+    showToast('😢 Jawaban Salah!', '#e74c3c');
+  }
+  
+  setTimeout(() => afterQuestion(), 1800);
+}
+
+function completeDare(completed) {
+  if (completed) {
+    players[currentPlayer].score += 5;
+    playSound('correct');
+    showToast('👏 Dare Selesai! +5', '#e17055');
+  }
+  afterQuestion();
+}
+
+async function afterQuestion() {
+  document.getElementById('modal').style.display = 'none';
+  
+  const p = players[currentPlayer];
+  
+  // Check snake
+  if (snakes[p.pos]) {
+    showToast('🐍 Kena Ular! Turun ke kotak ' + snakes[p.pos], '#e74c3c');
+    await delay(500);
+    p.pos = snakes[p.pos];
+    updatePawns();
+    playSound('wrong');
+  }
+  // Check ladder
+  else if (ladders[p.pos]) {
+    showToast('🪜 Naik Tangga! Ke kotak ' + ladders[p.pos], '#00b894');
+    await delay(500);
+    p.pos = ladders[p.pos];
+    updatePawns();
+    playSound('correct');
+  }
+  
+  // Check win after snake/ladder
+  if (p.pos >= BOARD_SIZE) {
+    gameOver = true;
+    isRolling = false;
+    playSound('win');
+    showWinModal(currentPlayer);
+    return;
+  }
+  
+  currentPlayer = (currentPlayer + 1) % PLAYERS_COUNT;
+  updateScoreboard();
+  isRolling = false;
+}
+
+function showWinModal(winnerIdx) {
+  const p = players[winnerIdx];
+  const sorted = [...players].sort((a,b) => b.score - a.score);
+  
+  const modal = document.getElementById('modal');
+  const content = document.getElementById('modalContent');
+  content.innerHTML = `
+    <div style="text-align:center;">
+      <div style="font-size:3rem; margin-bottom:8px;">🏆🎉</div>
+      <h2 style="font-family:'Bubblegum Sans',cursive; color:#6c5ce7; font-size:1.6rem; margin-bottom:4px;">${PAWNS[winnerIdx]} ${p.name} Menang!</h2>
+      <p style="color:#636e72; font-weight:600; margin-bottom:16px;">Sampai di kotak 20 pertama!</p>
+      <div style="background:#f8f9fa; border-radius:12px; padding:12px; margin-bottom:16px;">
+        <h3 style="font-weight:800; margin-bottom:8px; font-size:0.95rem;">📊 Peringkat Skor</h3>
+        ${sorted.map((s,i) => `<div style="display:flex; align-items:center; gap:8px; padding:4px 0; font-weight:600; font-size:0.9rem;">
+          <span>${['🥇','🥈','🥉','4️⃣','5️⃣'][i]}</span>
+          <span style="flex:1;">${s.name}</span>
+          <span style="color:#6c5ce7;">⭐${s.score}</span>
+        </div>`).join('')}
+      </div>
+      <button onclick="resetGame()" style="background:linear-gradient(135deg,#6c5ce7,#a29bfe); color:white; border:none; padding:12px 30px; border-radius:12px; font-weight:800; cursor:pointer; font-size:1rem;">🔄 Main Lagi</button>
+    </div>
+  `;
+  modal.style.display = 'flex';
+  spawnConfetti();
+}
+
+function resetGame() {
+  document.getElementById('modal').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('startScreen').style.display = 'flex';
+  bgPlaying = false;
+  document.getElementById('pawnsLayer').innerHTML = '';
+}
+
+function showToast(msg, color) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.background = color;
+  t.style.color = 'white';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+
+function spawnConfetti() {
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + '%';
+    c.style.top = '-10px';
+    c.style.width = '10px';
+    c.style.height = '10px';
+    c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    c.style.background = ['#ff6b6b','#00b894','#fdcb6e','#6c5ce7','#fd79a8','#74b9ff'][Math.floor(Math.random()*6)];
+    c.style.transition = `all ${1+Math.random()*2}s ease`;
+    document.body.appendChild(c);
+    requestAnimationFrame(() => {
+      c.style.top = 100 + Math.random()*20 + '%';
+      c.style.left = Math.random() * 100 + '%';
+      c.style.opacity = '0';
+      c.style.transform = `rotate(${Math.random()*720}deg)`;
+    });
+    setTimeout(() => c.remove(), 3500);
+  }
+}
+
+function showRules() {
+  const modal = document.getElementById('modal');
+  const content = document.getElementById('modalContent');
+  content.innerHTML = `
+    <h2 style="font-family:'Bubblegum Sans',cursive; color:#6c5ce7; margin-bottom:12px; text-align:center;">📖 Aturan Permainan</h2>
+    <ul style="font-size:0.9rem; color:#2d3436; line-height:1.8; padding-left:20px;">
+      <li>5 pemain bermain bergiliran</li>
+      <li>Klik dadu untuk jalan</li>
+      <li>Berhenti di kotak = soal Truth atau Dare</li>
+      <li>Truth benar = <b>+10 poin</b></li>
+      <li>Dare selesai = <b>+5 poin</b></li>
+      <li>🐍 Ular = turun, 🪜 Tangga = naik</li>
+      <li>Pertama sampai kotak 20 = Menang!</li>
+    </ul>
+    <div style="text-align:center; margin-top:14px;">
+      <button onclick="document.getElementById('modal').style.display='none'" style="background:#6c5ce7; color:white; border:none; padding:10px 24px; border-radius:10px; font-weight:700; cursor:pointer;">Mengerti! 👍</button>
+    </div>
+  `;
+  modal.style.display = 'flex';
+}
+
+// Element SDK
+const defaultConfig = {
+  game_title: 'Ular Tangga Gotong Royong',
+  background_color: '#74b9ff',
+  surface_color: '#ffffff',
+  text_color: '#2d3436',
+  primary_action_color: '#6c5ce7',
+  secondary_action_color: '#e17055',
+  font_family: 'Bubblegum Sans',
+  font_size: 16
+};
+
+function applyConfig(config) {
+  const title = config.game_title || defaultConfig.game_title;
+  const el1 = document.getElementById('titleDisplay');
+  const el2 = document.getElementById('gameTitleDisplay');
+  if (el1) el1.textContent = title;
+  if (el2) el2.textContent = title;
+  
+  const bg = config.background_color || defaultConfig.background_color;
+  const app = document.getElementById('app');
+  if (app) app.style.background = `linear-gradient(135deg, ${bg}, #a29bfe, #fd79a8)`;
+  
+  const font = config.font_family || defaultConfig.font_family;
+  const baseSize = config.font_size || defaultConfig.font_size;
+  document.querySelectorAll('h1,h2,h3').forEach(el => {
+    el.style.fontFamily = `${font}, cursive, sans-serif`;
+  });
+  
+  const textColor = config.text_color || defaultConfig.text_color;
+  document.querySelectorAll('p, span, li, button').forEach(el => {
+    if (!el.style.color || el.style.color === defaultConfig.text_color) {
+      // Only update generic text
+    }
+  });
+}
+
+if (window.elementSdk) {
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => { applyConfig(config); },
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }},
+        { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }},
+        { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }},
+        { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); }},
+        { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); }},
+      ],
+      borderables: [],
+      fontEditable: {
+        get: () => config.font_family || defaultConfig.font_family,
+        set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+      },
+      fontSizeable: {
+        get: () => config.font_size || defaultConfig.font_size,
+        set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+      }
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['game_title', config.game_title || defaultConfig.game_title]
+    ])
+  });
+}
+
+// Init
+buildNameInputs();
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e4044c257b1ea81',t:'MTc3NDgwMTkyNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
